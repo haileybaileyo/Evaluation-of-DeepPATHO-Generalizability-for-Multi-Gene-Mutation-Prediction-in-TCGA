@@ -35,6 +35,7 @@ from .egfr_stratified_train import build_index, run_epoch
 from .metrics import find_best_threshold, patch_level_metrics, slide_level_metrics
 from .model.inception_v3_baseline import InceptionV3Classifier
 from .train import get_device, limit_cpu_threads
+from .transfer_utils import apply_transfer, trainable
 
 
 def prediction_bias(y_true, y_score, threshold: float) -> dict:
@@ -86,7 +87,8 @@ def main():
     print(f"Model: torchvision Inception v3, {n_params/1e6:.2f}M params, all trainable "
           f"({'ImageNet-pretrained' if cfg['model']['pretrained'] else 'from scratch'}), 20x patch only")
 
-    optimizer = torch.optim.Adam(model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
+    apply_transfer(model, cfg, "net.fc", device)  # no-op unless init_from / freeze_backbone are set in the config
+    optimizer = torch.optim.Adam(trainable(model), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
 
     n_pos = int((index_df[index_df.split == "train"]["label"] == 1).sum())
     n_neg = int((index_df[index_df.split == "train"]["label"] == 0).sum())

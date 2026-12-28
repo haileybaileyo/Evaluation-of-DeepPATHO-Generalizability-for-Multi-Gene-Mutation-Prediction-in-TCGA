@@ -88,3 +88,23 @@ def slide_level_metrics(patch_df: pd.DataFrame, threshold: float = 0.5) -> tuple
     m = binary_metrics(slide["label"].values, slide["prob"].values, threshold)
     m["n_slides"] = m.pop("n")
     return m, slide
+
+
+def find_threshold_recall_first(y_true: np.ndarray, y_score: np.ndarray, rule: str = "recall0.8") -> float:
+    """Recall-first threshold rules (screening use: missing a mutation is worse than a false alarm). VALIDATION data only.
+
+    rule "recallX" (e.g. "recall0.8"): the HIGHEST threshold whose recall on this sample is >= X, i.e. the most precise
+        operating point that still reaches the target recall (precision is non-trivially larger at higher thresholds).
+    rule "f2": maximise F-beta with beta=2 (recall weighted 4x as much as precision).
+    Candidates are the sample's own scores (plus 0), as in find_best_threshold.
+    """
+    from sklearn.metrics import fbeta_score
+    y_true = np.asarray(y_true); y_score = np.asarray(y_score)
+    cand = np.unique(np.concatenate([[0.0], y_score]))
+    if rule == "f2":
+        scores = [fbeta_score(y_true, (y_score >= t).astype(int), beta=2, zero_division=0) for t in cand]
+        return float(cand[int(np.argmax(scores))])
+    target = float(rule.replace("recall", ""))
+    n_pos = max(int(y_true.sum()), 1)
+    ok = [t for t in cand if ((y_score >= t) & (y_true == 1)).sum() / n_pos >= target]
+    return float(max(ok)) if ok else 0.0

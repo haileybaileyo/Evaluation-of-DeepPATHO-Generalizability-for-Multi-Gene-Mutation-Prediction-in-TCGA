@@ -16,6 +16,11 @@ Split (patient level, no patient in two splits): patients already in the
 project's EGFR split keep that assignment; normal-only patients are assigned
 randomly 70/15/15 with a fixed seed.
 
+Slide-type-matched variant (removes the FFPE-vs-frozen shortcut): tumor tiles from frozen Tissue Slides
+(data/raw/gdc_manifest_tumor_frozen_250.csv, tiled to tumor_frozen_20x_512) vs the same frozen normal tiles:
+    python -m deeppatho_gen.deeppath_style.sanity_tumor_normal --config configs/deeppath_style/stageA_dx.yaml \\
+        --tumor-tiles tumor_frozen_20x_512 --tumor-cap 170 --out-dir runs/deeppath_style/sanity_frozen_tumor_normal
+
 Usage:
     python -m deeppatho_gen.deeppath_style.sanity_tumor_normal --config configs/deeppath_style/stageA_dx.yaml
 """
@@ -46,6 +51,9 @@ def main():
     ap.add_argument("--normal-cap", type=int, default=300)
     ap.add_argument("--max-steps", type=int, default=6000)
     ap.add_argument("--eval-every", type=int, default=1000)
+    ap.add_argument("--tumor-tiles", default="dx_20x_512",
+                    help="tile folder under data/processed/deeppath_tiles; use tumor_frozen_20x_512 for the "
+                         "slide-type-matched variant (frozen tumor vs frozen normal)")
     ap.add_argument("--out-dir", default="runs/deeppath_style/sanity_tumor_normal")
     args = ap.parse_args()
     cfg = yaml.safe_load(Path(args.config).read_text())
@@ -56,13 +64,13 @@ def main():
     out = Path(args.out_dir); out.mkdir(parents=True, exist_ok=True)
     root = Path("data/processed/deeppath_tiles")
 
-    tum = pd.read_csv(root / "dx_20x_512/tile_index.csv")
+    tum = pd.read_csv(root / args.tumor_tiles / "tile_index.csv")
     nor = pd.read_csv(root / "normal_20x_512/tile_index.csv")
     rng = np.random.default_rng(0)
     def cap(df, k):
         return df.groupby("file_id", group_keys=False).apply(lambda g: g if len(g) <= k else g.sample(k, random_state=0))
     tum, nor = cap(tum, args.tumor_cap).copy(), cap(nor, args.normal_cap).copy()
-    tum["path"] = "dx_20x_512/" + tum["path"]; nor["path"] = "normal_20x_512/" + nor["path"]
+    tum["path"] = args.tumor_tiles + "/" + tum["path"]; nor["path"] = "normal_20x_512/" + nor["path"]
     tum["y"], nor["y"] = 1.0, 0.0
     df = pd.concat([tum, nor], ignore_index=True)
 

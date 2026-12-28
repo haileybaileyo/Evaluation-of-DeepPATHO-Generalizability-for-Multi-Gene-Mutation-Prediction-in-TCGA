@@ -64,6 +64,7 @@ from .diagnostics.fixed_validation import cap_patches_per_slide
 from .metrics import binary_metrics, find_best_threshold, patch_level_metrics, slide_level_metrics
 from .model.backbone import DeepPATHOClassifier
 from .train import get_device, limit_cpu_threads
+from .transfer_utils import apply_transfer, trainable
 
 
 def build_index(cfg: dict) -> pd.DataFrame:
@@ -143,8 +144,9 @@ def main():
     model = DeepPATHOClassifier(num_classes=cfg["model"]["num_classes"]).to(device)
     n_params = sum(p.numel() for p in model.parameters())
     print(f"Model: {n_params/1e6:.2f}M params, all trainable (from-scratch)")
+    apply_transfer(model, cfg, "head", device)  # no-op unless init_from / freeze_backbone are set in the config
 
-    optimizer = torch.optim.Adam(model.parameters(), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
+    optimizer = torch.optim.Adam(trainable(model), lr=cfg["lr"], weight_decay=cfg["weight_decay"])
 
     n_pos = int((index_df[index_df.split == "train"]["label"] == 1).sum())
     n_neg = int((index_df[index_df.split == "train"]["label"] == 0).sum())

@@ -64,7 +64,8 @@ F1-maximising threshold collapses to "predict everyone positive".
 
 Re-implementation of the method of Coudray et al. 2018: 512x512 tiles at 20x, Inception v3 trained from
 scratch, 10 sigmoid outputs, TF-style RMSProp, colour augmentation. Tiles: 326,190 (≤800 per slide). Run twice
-with identical settings. Source: `results/deeppath_style/stageA_dx/results.json` (run 1) and
+with the same seed and settings; the only intended difference is the EGFR label column (the network is shared, so
+the other genes can also change). Source: `results/deeppath_style/stageA_dx/results.json` (run 1) and
 `stageA_dx_actEGFR/results.json` (run 2; only the EGFR label differs, see section 5.3).
 
 | Gene | Positive test slides | Run 1 | Run 2 | Coudray 2018 |
@@ -81,8 +82,9 @@ with identical settings. Source: `results/deeppath_style/stageA_dx/results.json`
 | SETBP1 | 12 | 0.364 | 0.346 | 0.775 |
 
 STK11, KRAS and KEAP1 fall inside the paper's range in both runs; the other genes are unstable or at/below
-chance. The genes whose labels did not change moved by up to ±0.14 between runs, which is the noise level of this
-training scheme. EGFR precision/recall degenerate in both runs (validation-chosen threshold predicts ~90% positive).
+chance. The genes whose labels did not change moved by up to ±0.14 between runs. This is attributed to GPU non-determinism
+(`cudnn.benchmark=True`, no deterministic mode) amplified by chaotic from-scratch training, and possibly to the shared
+network reacting to the changed EGFR label; the two causes were not separated. It is the noise level of this scheme. EGFR precision/recall degenerate in both runs (validation-chosen threshold predicts ~90% positive).
 
 ## 5. Why is the EGFR signal weak? The label definition
 
@@ -118,7 +120,7 @@ Source: `results/slide_level/R4_variants/`.
 Restricting to known activating mutations raises AUC from 0.69 to 0.76 with two different learners, while the
 `other`-only control is at chance. Most of the gain comes from removing `other` patients from the positives
 (`act_clean` ≈ `act_all`). Different definitions are different tasks, so AUCs are not strictly comparable;
-all five definitions were tried and all are reported, and `act_all` is the pre-specified headline.
+all five definitions were tried and all are reported. `act_all` is the definition used in the later runs (Stage A rerun, patch-vs-patient comparison); it was not registered in advance, so its advantage over `any` should be read as exploratory.
 
 ### 5.3 Same label change in the patch-level Inception (Stage A rerun)
 
@@ -180,6 +182,6 @@ labels), flagging the top 20% of patients gives precision 0.29 (0.22-0.41, chanc
   because it needs frozen-section slides.
 - Smoking history, sex, ethnicity and stage were not controlled. The tissue-source site alone predicts EGFR status
   poorly (leave-one-out AUC 0.53; computed ad hoc, no script).
-- Stage A trains from scratch and is not reproducible to the digit (same-seed reruns differ by up to 0.14 AUC).
+- Stage A trains from scratch and is not reproducible to the digit (reruns with the same seed differ by up to 0.14 AUC on unchanged genes).
 - Slides are FFPE diagnostic (DX) slides, whereas Coudray et al. used frozen sections.
 - UNI2-h features come from outside this repository (see README, "Data and external inputs").
