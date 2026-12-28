@@ -1,0 +1,22 @@
+gene: EGFR
+labels: data/raw/mutation_labels.csv
+train_frac: 0.7
+val_frac: 0.15
+batch_size: 32
+lr: 1.0e-05
+weight_decay: 0.0
+max_epochs: 40
+early_stopping_patience: 8
+num_workers: 6
+seed: 20240924
+model:
+  backbone: deeppatho_mma_scratch
+  norm: group
+color_aug: od
+color_norm: none
+rot90: true
+sampler: patient_balanced
+train_label: any
+patches_per_patient: 100
+split_seed: 42
+output_dir: runs/fast/combo/split42
